@@ -1,0 +1,165 @@
+#reels-helper-badge {
+  all: initial;
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 2147483647;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #fff;
+  background: rgba(20, 20, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 7px 11px;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.15s;
+  user-select: none;
+}
+
+#reels-helper-badge:hover {
+  opacity: 1;
+}
+
+#reels-helper-badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3ddc84;
+}
+
+#reels-helper-badge.rh-off::before {
+  background: #8a8a8a;
+}
+
+#reels-helper-badge[hidden] {
+  display: none;
+}
+
+/* Speed / seek feedback shown over the current reel */
+#reels-helper-osd {
+  all: initial;
+  position: fixed;
+  z-index: 2147483647;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 130px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font: 600 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: pre;
+  pointer-events: none;
+}
+
+#reels-helper-osd[hidden] {
+  display: none;
+}
+
+#reels-helper-osd .rh-text {
+  all: initial;
+  color: inherit;
+  font: inherit;
+  white-space: inherit;
+  text-align: inherit;
+}
+
+#reels-helper-osd .rh-track {
+  all: initial;
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+
+#reels-helper-osd .rh-track[hidden] {
+  display: none;
+}
+
+#reels-helper-osd .rh-fill {
+  all: initial;
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #fff;
+}
+
+/* Draggable progress bar along the bottom of the current reel */
+#reels-helper-bar {
+  all: initial;
+  position: fixed;
+  z-index: 2147483646;
+  display: block;
+  height: 14px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+#reels-helper-bar[hidden] {
+  display: none;
+}
+
+#reels-helper-bar .rh-bar-track {
+  all: initial;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: block;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.35);
+  transition: height 0.12s;
+}
+
+#reels-helper-bar .rh-bar-fill {
+  all: initial;
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  display: block;
+  width: 0;
+  background: #fff;
+}
+
+#reels-helper-bar .rh-bar-knob {
+  all: initial;
+  position: absolute;
+  top: 50%;
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+#reels-helper-bar:hover .rh-bar-track,
+html.rh-scrubbing #reels-helper-bar .rh-bar-track {
+  height: 6px;
+}
+
+#reels-helper-bar:hover .rh-bar-knob,
+html.rh-scrubbing #reels-helper-bar .rh-bar-knob {
+  opacity: 1;
+}
+
+/* While scrubbing: no accidental text selection, and a drag cursor everywhere */
+html.rh-scrubbing,
+html.rh-scrubbing * {
+  user-select: none !important;
+  cursor: ew-resize !important;
+}

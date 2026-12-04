@@ -1,0 +1,79 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>Reels Helper</h1>
+
+    <label class="row">
+      <input type="checkbox" id="shortcuts" />
+      <span>Keyboard, hold &amp; drag controls</span>
+    </label>
+
+    <label class="row indent">
+      <span>Hold speed</span>
+      <select id="holdSpeed">
+        <option value="1.5">1.5×</option>
+        <option value="2">2×</option>
+        <option value="2.5">2.5×</option>
+        <option value="3">3×</option>
+        <option value="4">4×</option>
+      </select>
+    </label>
+
+    <label class="row indent">
+      <span><kbd>←</kbd><kbd>→</kbd> tap jumps</span>
+      <input type="number" id="seekSeconds" min="1" max="30" step="1" />
+      <span>sec</span>
+    </label>
+
+    <label class="row indent">
+      <span><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> tap jumps</span>
+      <input type="number" id="seekSecondsShift" min="1" max="30" step="1" />
+      <span>sec</span>
+    </label>
+
+    <label class="row">
+      <input type="checkbox" id="showBar" />
+      <span>Draggable progress bar on the reel</span>
+    </label>
+
+    <div class="keys">
+      <div><kbd>Space</kbd> hold = fast · tap = pause</div>
+      <div><kbd>Mouse</kbd> hold on the video = fast</div>
+      <div><kbd>Mouse</kbd> drag sideways on the video = scrub</div>
+      <div><kbd>←</kbd><kbd>→</kbd> tap = jump · hold = scrub</div>
+      <div><kbd>Shift</kbd> + arrows: second jump size, slow scrub</div>
+      <div><kbd>J</kbd><kbd>K</kbd> next / previous reel</div>
+    </div>
+
+    <h2>Auto-scroll</h2>
+
+    <label class="row">
+      <input type="checkbox" id="autoAdvance" />
+      <span>Go to the next reel when one ends <kbd class="inline">A</kbd></span>
+    </label>
+
+    <label class="row indent">
+      <span>Watch each reel</span>
+      <input type="number" id="playsBeforeAdvance" min="1" max="10" step="1" />
+      <span>time(s)</span>
+    </label>
+
+    <label class="row indent">
+      <span>Skip after</span>
+      <input type="number" id="maxSeconds" min="0" max="600" step="5" />
+      <span>sec <small>(0 = never)</small></span>
+    </label>
+
+    <label class="row">
+      <input type="checkbox" id="showBadge" />
+      <span>Show on/off badge on the page</span>
+    </label>
+
+    <script src="defaults.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
