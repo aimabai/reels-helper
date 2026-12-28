@@ -16,7 +16,29 @@
 
   const track = new WeakMap(); // <video> -> auto-advance state for the reel it's showing
 
-  const onReelsPage = () => /^\/reels?\//.test(location.pathname);
+  // A reel opened on top of the page (from DMs, a profile, a link) sits in one of these.
+  const LAYER_SEL = '[role="dialog"], [aria-modal="true"]';
+  // /reels/…, /reel/…, and the newer /username/reel/… links
+  const REEL_PATH = /^\/(?:[\w.]+\/)?reels?\//;
+
+  // In a DM chat (/direct/…) only act while a reel is open on top of it.
+  let dmReelAt = 0;
+  let dmReel = false;
+  function reelDialogOpen() {
+    const now = Date.now();
+    if (now - dmReelAt < 200) return dmReel;
+    dmReelAt = now;
+    dmReel = [...document.querySelectorAll(LAYER_SEL)].some((d) =>
+      [...d.querySelectorAll("video")].some((v) => {
+        const r = v.getBoundingClientRect();
+        return r.width > 200 && r.height > 200;
+      })
+    );
+    return dmReel;
+  }
+
+  const onReelsPage = () =>
+    REEL_PATH.test(location.pathname) || (location.pathname.startsWith("/direct/") && reelDialogOpen());
 
   const isTyping = (el) =>
     el instanceof HTMLElement &&
@@ -64,8 +86,86 @@
     return w > 0 && h > 0 ? w * h : 0;
   }
 
+  // Is it actually painted? Instagram keeps pages you left mounted but hidden.
+  function shown(el) {
+    if (typeof el.checkVisibility === "function") {
+      return el.checkVisibility({
+        opacityProperty: true,
+        visibilityProperty: true,
+        checkOpacity: true, // older name of the same options
+        checkVisibilityCSS: true,
+      });
+    }
+    const cs = getComputedStyle(el);
+    return cs.visibility !== "hidden" && Number(cs.opacity) > 0;
+  }
+
+  const ours = (el) => el instanceof Element && !!el.closest("#reels-helper-bar, #reels-helper-osd, #reels-helper-badge");
+
+  // The reel's own box: the video plus the wrappers around it that are about the same size,
+  // which is where Instagram puts the caption, mute button and so on.
+  function reelBox(v) {
+    const r = v.getBoundingClientRect();
+    let box = v;
+    for (let p = v.parentElement; p && p !== document.body; p = p.parentElement) {
+      const q = p.getBoundingClientRect();
+      if (q.width > r.width * 1.25 + 40 || q.height > r.height * 1.25 + 40) break;
+      box = p;
+    }
+    return box;
+  }
+
+  // The fixed-position layer an element lives in (a pop-up, the floating DM panel...), if any.
+  function fixedLayer(el) {
+    for (let p = el; p && p !== document.documentElement; p = p.parentElement) {
+      if (getComputedStyle(p).position === "fixed") return p;
+    }
+    return null;
+  }
+
+  function topAt(x, y) {
+    for (const el of document.elementsFromPoint(x, y)) if (!ours(el)) return el;
+    return null;
+  }
+
+  // Something from another layer is drawn over the video at this point.
+  function blockedAt(v, x, y) {
+    const hit = topAt(x, y);
+    if (!hit || hit === v || v.contains(hit) || reelBox(v).contains(hit)) return false;
+    const layer = fixedLayer(hit);
+    return !!layer && !layer.contains(v);
+  }
+
+  function covered(v) {
+    const r = v.getBoundingClientRect();
+    const left = Math.max(r.left, 0);
+    const right = Math.min(r.right, innerWidth);
+    const top = Math.max(r.top, 0);
+    const bottom = Math.min(r.bottom, innerHeight);
+    if (right <= left || bottom <= top) return true;
+    const y = (top + bottom) / 2;
+    let n = 0;
+    for (const f of [0.25, 0.5, 0.75]) if (blockedAt(v, left + (right - left) * f, y)) n += 1;
+    return n >= 2;
+  }
+
+  const inLayer = (v) => !!v.closest(LAYER_SEL);
+
+  // Reels you could be watching: painted, inside the top pop-up if one holds a reel, and not
+  // hidden behind something else. Without this the old reel under a pop-up kept the controls.
+  function candidates() {
+    let vids = laidOutVideos().filter(shown);
+    const layers = [...document.querySelectorAll(LAYER_SEL)].filter((d) => vids.some((v) => d.contains(v)));
+    if (layers.length) {
+      const topLayer = layers[layers.length - 1];
+      vids = vids.filter((v) => topLayer.contains(v));
+    }
+    const open = vids.filter((v) => !covered(v));
+    return open.length ? open : vids;
+  }
+
   // The reel you're watching is the video with the most area on screen.
-  function currentVideo(videos = laidOutVideos()) {
+  function currentVideo(videos = candidates()) {
     let best = null;
     let bestArea = 0;
     for (const v of videos) {
@@ -316,7 +416,7 @@
 
   // dir = +1 for the next reel, -1 for the previous one
   function go(dir) {
-    const videos = laidOutVideos().sort(
+    const videos = candidates().sort(
       (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top
     );
     const chaining = pending && Date.now() - pendingAt < PENDING_MS && videos.includes(pending);
@@ -333,6 +433,8 @@
       pending = target;
       pendingAt = lastScrollAt;
     } else {
+      // A single reel opened in a pop-up has no "next" here; don't scroll the page behind it.
+      if (inLayer(from)) return false;
       // That reel isn't in the page yet. Scroll one screen so Instagram loads it.
       const sp = scrollParent(from);
       sp.scrollBy({ top: dir * sp.clientHeight, behavior: "smooth" });
@@ -360,6 +462,7 @@
       onReelsPage() &&
       !scrub &&
       !isTyping(document.activeElement) && // don't scroll away while you're writing a comment
+      !inLayer(v) && // a reel opened from DMs or a link: there's no feed to move along
       v === currentVideo()
     );
   }
@@ -516,14 +619,38 @@
     return clamp((x - r.left) / r.width, 0, 1) * v.duration;
   }
 
+  // Something else (a pop-up, the DM panel) covers the bottom edge of the reel. The bar would sit on top
+  // of it and catch its clicks, e.g. a reel sent in DMs with a comment that then wouldn't open.
+  function barCovered(v) {
+    const r = v.getBoundingClientRect();
+    const y = Math.min(r.bottom, innerHeight) - BAR_HIT_PX / 2;
+    const left = Math.max(r.left, 0);
+    const right = Math.min(r.right, innerWidth);
+    return [0.1, 0.5, 0.9].some((f) => blockedAt(v, left + (right - left) * f, y));
+  }
+
+  let barBlocked = false;
+
   function drawBar(now) {
+    // A press or scrub on a reel that has since gone away (Instagram swapped the page) would
+    // otherwise freeze the bar on the old reel.
+    if (scrub && !scrub.video.isConnected) {
+      scrub = null;
+      document.documentElement.classList.remove("rh-scrubbing");
+      hideOsd();
+    }
+    if (press && !press.video.isConnected) {
+      clearTimeout(press.timer);
+      press = null;
+    }
     if (now - pickedAt > 250 && !scrub && !press) {
       pickedVideo = currentVideo();
       pickedAt = now;
+      barBlocked = pickedVideo ? barCovered(pickedVideo) : false;
     }
     const v = barVideo();
     const r = v && v.getBoundingClientRect();
-    if (!v || r.width < 80 || !Number.isFinite(v.duration) || v.duration <= 0) {
+    if (!v || r.width < 80 || !Number.isFinite(v.duration) || v.duration <= 0 || (barBlocked && !scrub)) {
       if (bar) bar.hidden = true;
       return;
     }
@@ -585,6 +712,8 @@
     if (e.target instanceof Element && e.target.closest("a, button, input, textarea, [contenteditable]")) return;
     const v = currentVideo();
     if (!v || !inside(v, e.clientX, e.clientY)) return;
+    // Only presses on the reel itself. Something drawn over it (the DM panel, a pop-up) keeps its clicks.
+    if (!(e.target instanceof Node) || !reelBox(v).contains(e.target)) return;
 
     press = {
       video: v,
@@ -712,6 +841,13 @@
     refresh();
   });
 
+  // A reel starting (or a new one loading into the same player) means "look again" right away,
+  // instead of up to a quarter of a second later.
+  const repick = () => {
+    pickedAt = 0;
+  };
+  document.addEventListener("play", repick, true);
+  document.addEventListener("loadeddata", repick, true);
   document.addEventListener("timeupdate", onTimeUpdate, true);
   document.addEventListener("ended", onEnded, true);
   document.addEventListener("seeked", onSeeked, true);
@@ -731,7 +867,18 @@
   });
 
   // Instagram is a single-page app, so re-check the URL now and then.
+  // A new page means nothing from the old reel should carry over.
+  let lastPath = location.pathname;
   setInterval(() => {
+    if (location.pathname !== lastPath) {
+      lastPath = location.pathname;
+      cancelHolds();
+      hideOsd();
+      pending = null;
+      pickedVideo = null;
+      pickedAt = 0;
+      lastCurrent = null;
+    }
     refresh();
     if (!onReelsPage()) {
       cancelHolds();

@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Reels Helper",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Video controls for Instagram Reels: hold for 2x speed, drag or use the arrow keys to scrub.",
   "icons": {
     "48": "icons/icon.svg",

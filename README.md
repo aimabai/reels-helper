@@ -21,7 +21,7 @@ You can change these in the toolbar popup:
 - Whether the progress bar is shown.
 - **Auto-scroll** (off by default): go to the next reel when one ends, optionally after watching it N times or after X seconds.
 
-It only does anything on `instagram.com/reels/…` and `/reel/…` pages, and it ignores keys while you're typing a comment. It doesn't use the network, collect data or need an API key.
+It only does anything on `instagram.com/reels/…`, `/reel/…` and `/username/reel/…` pages, and on a reel you open from a DM chat. It ignores keys while you're typing a comment or a message. It doesn't use the network, collect data or need an API key.
 
 ## Install (temporary, for testing)
 
@@ -38,7 +38,7 @@ After changing a file, click **Reload** on the add-on in `about:debugging`.
 
 ## How it works
 
-It doesn't rely on Instagram's class names. It picks the `<video>` with the most area on screen and controls that one directly (`playbackRate`, `currentTime`, `play()` and `pause()`). Its key and mouse listeners run before Instagram's, so Space doesn't also scroll the page. A release after a long press is swallowed so it doesn't count as a click that pauses the reel.
+It doesn't rely on Instagram's class names. It picks the `<video>` with the most area on screen and controls that one directly. Videos that are hidden or covered don't count, and when a reel is open in a pop-up (say, from your DMs) only that one does, so the controls never stay on the reel behind it. It also leaves anything drawn over the reel, like the DM panel, to Instagram (`playbackRate`, `currentTime`, `play()` and `pause()`). Its key and mouse listeners run before Instagram's, so Space doesn't also scroll the page. A release after a long press is swallowed so it doesn't count as a click that pauses the reel.
 
 ## License
 
